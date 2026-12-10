@@ -20,10 +20,12 @@ class LiveProgressReceiver : BroadcastReceiver() {
                     LiveProgressPlugin.dispatch(id, EventKind.ACTION_PRESSED, actionId)
                 } else if (LiveProgressNotifications.markEnded(id)) {
                     LiveProgressNotifications.cancel(context, id)
+                    LiveProgressNotifications.notifyEnded(id)
                     LiveProgressPlugin.dispatch(id, EventKind.ENDED_BY_ACTION, null)
                 }
             ACTION_DISMISSED ->
                 if (LiveProgressNotifications.markEnded(id)) {
+                    LiveProgressNotifications.notifyEnded(id)
                     LiveProgressPlugin.dispatch(id, EventKind.DISMISSED, null)
                 }
         }

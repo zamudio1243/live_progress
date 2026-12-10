@@ -136,7 +136,7 @@ ride.events.listen((event) {
 });
 ```
 
-When the person taps **Terminar viaje**, the plugin removes the notification, then sends `LiveEnded(reason: LiveEndReason.action)`. Removal happens in Kotlin, so it works even if the Flutter engine is not running.
+When the person taps **Terminar viaje**, the plugin removes the notification, then sends `LiveEnded(reason: LiveEndReason.action)`. Removal happens in Kotlin, so it works even if the Flutter engine is not running. If your own foreground service holds the notification, see [Use it with your own foreground service](#use-it-with-your-own-foreground-service).
 
 When the person swipes the Live Update away, you get `LiveEnded(reason: LiveEndReason.dismissed)`. Later calls to `ride.update` do nothing, because Android asks apps not to bring back a dismissed Live Update.
 
@@ -212,8 +212,6 @@ The person can turn off Live Updates for your app at any time. The notification 
 
 ## Use it with your own foreground service
 
-> Not yet tried with a real foreground service.
-
 If your app already runs a foreground service, the service needs a notification for `startForeground`. Start the Live Update from Dart first, then pass its notification to the service in Kotlin:
 
 ```kotlin
@@ -222,6 +220,22 @@ ServiceCompat.startForeground(this, id, notification, type)
 ```
 
 `id` is `LiveProgressHandle.id`, which you send to Kotlin through your own channel. Later updates from Dart replace the same notification, so the service keeps it. `current` throws an `IllegalArgumentException` when no Live Update has that id.
+
+While the service holds the notification, Android ignores `NotificationManager.cancel()` for it. A tap on a `LiveAction.end` button then leaves the Live Update on screen until the service stops. Your Dart code can stop the service when it gets `LiveEnded`, but only while the Flutter engine runs. To stop it without Dart, listen in the service:
+
+```kotlin
+override fun onCreate() {
+    super.onCreate()
+    LiveProgressNotifications.setOnEnded { stopSelf() }
+}
+
+override fun onDestroy() {
+    LiveProgressNotifications.setOnEnded(null)
+    super.onDestroy()
+}
+```
+
+The listener gets the id of each Live Update that the person ends with a `LiveAction.end` button or by swiping it away. If your app runs more than one Live Update, compare that id with the one the service holds. The listener does not run when the app calls `LiveProgressHandle.end`. It runs on the main thread, and only one listener is set at a time.
 
 ## License
 

@@ -22,6 +22,9 @@ object LiveProgressNotifications {
     private val built = ConcurrentHashMap<Int, Notification>()
     private val ended: MutableSet<Int> = ConcurrentHashMap.newKeySet()
 
+    @Volatile
+    private var onEnded: ((id: Int) -> Unit)? = null
+
     /**
      * The notification of the Live Update with [id], as last posted from Dart.
      * Pass it to `startForeground` with the same [id].
@@ -33,6 +36,23 @@ object LiveProgressNotifications {
                 .firstOrNull { it.id == id && isLiveProgress(it.notification) }
                 ?.notification
             ?: throw IllegalArgumentException("No Live Update with id $id")
+
+    /**
+     * Calls [listener] with the id of each Live Update the person ends from the notification,
+     * with a `LiveAction.end` button or by swiping it away, even without a Flutter engine.
+     * It runs on the main thread. Pass null to stop, for example in `Service.onDestroy`.
+     *
+     * Android does not cancel a foreground service's notification, so a service that holds a
+     * Live Update calls `stopSelf()` here to take it off the screen.
+     */
+    @JvmStatic
+    fun setOnEnded(listener: ((id: Int) -> Unit)?) {
+        onEnded = listener
+    }
+
+    internal fun notifyEnded(id: Int) {
+        onEnded?.invoke(id)
+    }
 
     internal fun configure(context: Context, channelName: String, smallIcon: String) {
         this.smallIcon = drawable(context, smallIcon)
