@@ -18,7 +18,7 @@
     },
     {
       "name": "pigeon",
-      "version": "29.2.0",
+      "version": "30.0.4",
       "dependencies": [
         "analyzer",
         "args",

@@ -195,9 +195,9 @@
     },
     {
       "name": "pigeon",
-      "rootUri": "file:///home/zeektor/.pub-cache/hosted/pub.dev/pigeon-29.2.0",
+      "rootUri": "file:///home/zeektor/.pub-cache/hosted/pub.dev/pigeon-30.0.4",
       "packageUri": "lib/",
-      "languageVersion": "3.11"
+      "languageVersion": "3.12"
     },
     {
       "name": "pub_semver",
