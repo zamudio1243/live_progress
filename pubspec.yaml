@@ -1,5 +1,5 @@
 name: live_progress
-description: "A new Flutter plugin project."
+description: "Android 16 Live Updates (promoted ongoing notifications with a status bar chip) from Dart, with an ongoing notification as the fallback."
 version: 0.0.1
 homepage:
 
@@ -11,13 +11,12 @@ dependencies:
   flutter:
     sdk: flutter
   meta: ^1.19.0
-  plugin_platform_interface: ^2.0.2
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
-  pigeon: ^29.0.1
+  pigeon: ^30.0.4
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

@@ -1,60 +1,123 @@
+import 'package:live_progress/live_progress.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'dart:async';
+const stops = 5;
 
-import 'package:flutter/services.dart';
-import 'package:live_progress/live_progress.dart';
-
-void main() {
-  runApp(const MyApp());
+LiveProgressContent rideAt(int stop) {
+  return LiveProgressContent(
+    title: 'Ruta 8 hacia Centro',
+    text: stop < stops ? 'Siguiente: parada ${stop + 1}' : 'Llegaste',
+    chip: LiveChip.text('${stops - stop} paradas'),
+    bar: LiveBar.segmented(
+      position: stop,
+      segments: [for (var i = 0; i < stops; i++) const LiveSegment(1)],
+      points: [for (var i = 1; i < stops; i++) LivePoint(i)],
+      tracker: const AndroidIcon('ic_bus'),
+    ),
+    actions: const [LiveAction.end('Terminar viaje')],
+  );
 }
 
-class MyApp extends StatefulWidget {
-  const MyApp({super.key});
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await LiveProgress.configure(
+    channelName: 'Viaje en curso',
+    smallIcon: const AndroidIcon('ic_stat_bus'),
+  );
+  runApp(const MaterialApp(home: RideScreen()));
+}
+
+class RideScreen extends StatefulWidget {
+  const RideScreen({super.key});
 
   @override
-  State<MyApp> createState() => _MyAppState();
+  State<RideScreen> createState() => _RideScreenState();
 }
 
-class _MyAppState extends State<MyApp> {
-  String _platformVersion = 'Unknown';
-  final _liveProgressPlugin = LiveProgress();
+class _RideScreenState extends State<RideScreen> with WidgetsBindingObserver {
+  LiveProgressAvailability? _availability;
+  LiveProgressHandle? _ride;
+  var _stop = 0;
+  final _log = <String>[];
 
   @override
   void initState() {
     super.initState();
-    initPlatformState();
+    WidgetsBinding.instance.addObserver(this);
+    _refreshAvailability();
   }
 
-  // Platform messages are asynchronous, so we initialize in an async method.
-  Future<void> initPlatformState() async {
-    String platformVersion;
-    // Platform messages may fail, so we use a try/catch PlatformException.
-    // We also handle the message potentially returning null.
-    try {
-      platformVersion =
-          await _liveProgressPlugin.getPlatformVersion() ??
-          'Unknown platform version';
-    } on PlatformException {
-      platformVersion = 'Failed to get platform version.';
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refreshAvailability();
+  }
+
+  Future<void> _refreshAvailability() async {
+    final availability = await LiveProgress.availability();
+    if (mounted) setState(() => _availability = availability);
+  }
+
+  void _record(String line) => setState(() => _log.insert(0, line));
+
+  Future<void> _start() async {
+    if (_availability == LiveProgressAvailability.notificationsDenied &&
+        !await LiveProgress.requestPermission()) {
+      _record('Sin permiso de notificaciones');
+      return;
     }
-
-    // If the widget was removed from the tree while the asynchronous platform
-    // message was in flight, we want to discard the reply rather than calling
-    // setState to update our non-existent appearance.
-    if (!mounted) return;
-
-    setState(() {
-      _platformVersion = platformVersion;
+    await _refreshAvailability();
+    final ride = await LiveProgress.start(rideAt(0));
+    ride.events.listen((event) {
+      _record('$event');
+      if (event is LiveEnded) setState(() => _ride = null);
     });
+    setState(() {
+      _ride = ride;
+      _stop = 0;
+    });
+    _record('Inicio, id ${ride.id}');
+  }
+
+  Future<void> _nextStop() async {
+    final ride = _ride;
+    if (ride == null || _stop == stops) return;
+    setState(() => _stop++);
+    await ride.update(rideAt(_stop));
+    _record('Parada $_stop');
   }
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      home: Scaffold(
-        appBar: AppBar(title: const Text('Plugin example app')),
-        body: Center(child: Text('Running on: $_platformVersion\n')),
+    final ride = _ride;
+    return Scaffold(
+      appBar: AppBar(title: const Text('live_progress')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text('Disponibilidad: ${_availability?.name ?? '...'}'),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: ride == null ? _start : null,
+            child: const Text('Iniciar viaje'),
+          ),
+          FilledButton.tonal(
+            onPressed: ride != null && _stop < stops ? _nextStop : null,
+            child: const Text('Siguiente parada'),
+          ),
+          OutlinedButton(onPressed: ride?.end, child: const Text('Terminar')),
+          TextButton(
+            onPressed: LiveProgress.openPromotionSettings,
+            child: const Text('Abrir ajustes de Live Updates'),
+          ),
+          const Divider(),
+          for (final line in _log) Text(line),
+        ],
       ),
     );
   }

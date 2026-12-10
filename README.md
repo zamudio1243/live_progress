@@ -4,7 +4,7 @@ Show Android 16 [Live Updates](https://developer.android.com/develop/ui/compose/
 
 On Android 15 and older, the same call shows an ordinary ongoing notification with a progress bar. Your code does not branch on the Android version.
 
-> **Status:** API proposal. The Dart API below is not implemented yet. Android only. iOS Live Activities come later, behind the same API.
+> **Status:** not released yet. The API below works on Android and was checked on an Android 17 emulator. The fallback on Android 15 and older has not been run on a device. iOS Live Activities come later, behind the same API.
 
 ## Why another package
 
@@ -29,7 +29,7 @@ The comparison is from each package's pub.dev page and changelog in December 202
 - `compileSdk` 36 or newer in `android/app/build.gradle.kts`.
 - Android 7.0 (API 24) or newer on the device. Live Updates appear on Android 16 (API 36) and newer.
 
-The plugin's manifest adds `POST_NOTIFICATIONS` and `POST_PROMOTED_NOTIFICATIONS`. You do not edit your manifest.
+The plugin's manifest adds `POST_NOTIFICATIONS` and `POST_PROMOTED_NOTIFICATIONS`. You do not edit your manifest. The plugin depends on `androidx.core` 1.17, which needs `compileSdk` 36.
 
 ## Tutorial: follow a bus ride
 
@@ -113,7 +113,7 @@ LiveProgressContent rideAt(int stop) {
 final ride = await LiveProgress.start(rideAt(0));
 ```
 
-On Android 16, the notification moves to the top of the shade, and the status bar shows the bus icon with **5 paradas**.
+On Android 16, the notification moves to the top of the shade, and the status bar shows the bus icon with **5 paradas**. Android hides the chip while your app is on screen, so go to the home screen to see it.
 
 ### 6. Update it as the bus moves
 
@@ -140,11 +140,15 @@ When the person taps **Terminar viaje**, the plugin removes the notification, th
 
 When the person swipes the Live Update away, you get `LiveEnded(reason: LiveEndReason.dismissed)`. Later calls to `ride.update` do nothing, because Android asks apps not to bring back a dismissed Live Update.
 
+A `LiveAction(id, label)` tap reaches Dart only while the Flutter engine runs. With no engine, the tap is dropped.
+
 ### 8. End it
 
 ```dart
 await ride.end();
 ```
+
+`end` sends `LiveEnded(reason: LiveEndReason.app)`. Every handle's `events` ends with exactly one `LiveEnded`, then closes.
 
 To leave a final state on screen for a moment, pass it with a delay:
 
@@ -154,6 +158,8 @@ await ride.end(
   dismissAfter: const Duration(seconds: 10),
 );
 ```
+
+Without `dismissAfter`, `last` stays as an ordinary notification until the person swipes it away. Without `last`, `dismissAfter` does nothing.
 
 ## What the person sees
 
@@ -179,7 +185,7 @@ The person can turn off Live Updates for your app at any time. The notification 
 | `requestPermission()` | Asks for `POST_NOTIFICATIONS` on Android 13 and newer. Returns whether it was granted. |
 | `openPromotionSettings()` | Opens the screen where the person turns Live Updates on for the app. |
 | `start(LiveProgressContent content)` | Shows a Live Update and returns its `LiveProgressHandle`. |
-| `active()` | Returns the handles of Live Updates still on screen, for example after the app restarts. |
+| `active()` | Returns the handles of Live Updates still on screen, for example after the app restarts. A Live Update that ended but still shows its `last` content is not included. |
 
 ### `LiveProgressHandle`
 
@@ -187,7 +193,10 @@ The person can turn off Live Updates for your app at any time. The notification 
 | --- | --- |
 | `update(LiveProgressContent content)` | Replaces what the notification shows. Does nothing after the Live Update ends. |
 | `end({LiveProgressContent? last, Duration? dismissAfter})` | Removes the notification, or shows `last` and removes it after `dismissAfter`. |
-| `events` | A `Stream<LiveProgressEvent>` of `LiveActionPressed` and `LiveEnded`. |
+| `events` | A broadcast `Stream<LiveProgressEvent>` of `LiveActionPressed`, then one `LiveEnded`. |
+| `id` | The Android notification id. |
+
+`LiveEnded.reason` is a `LiveEndReason`: `action` when the person tapped a `LiveAction.end` button, `dismissed` when they swiped it away, and `app` when the app called `end`.
 
 ### `LiveProgressContent`
 
@@ -199,11 +208,11 @@ The person can turn off Live Updates for your app at any time. The notification 
 | `bar` | `LiveBar?` | `LiveBar.determinate(position:, max:)`, `LiveBar.segmented(position:, segments:, points:, tracker:, start:, end:)`, or `LiveBar.indeterminate()`. |
 | `actions` | `List<LiveAction>` | Up to 3. `LiveAction(id, label)` sends `LiveActionPressed`. `LiveAction.end(label)` ends the Live Update. |
 
-`LiveBar.segmented` throws an `ArgumentError` when `position` or a point lies outside the total length of the segments. `LiveSegment` and `LivePoint` take an optional `Color`.
+`LiveBar.segmented` throws an `ArgumentError` when `position` or a point lies outside the total length of the segments, when there are no segments, or when a segment is not longer than 0. `LiveBar.determinate` throws one unless `0 < max` and `0 <= position <= max`. `LiveProgressContent` throws one for more than 3 actions. `LiveSegment` and `LivePoint` take an optional `Color`.
 
 ## Use it with your own foreground service
 
-> **Open question for review.** This section is a proposal.
+> Not yet tried with a real foreground service.
 
 If your app already runs a foreground service, the service needs a notification for `startForeground`. Start the Live Update from Dart first, then pass its notification to the service in Kotlin:
 
@@ -212,7 +221,7 @@ val notification = LiveProgressNotifications.current(context, id)
 ServiceCompat.startForeground(this, id, notification, type)
 ```
 
-`id` is `LiveProgressHandle.id`, which you send to Kotlin through your own channel. Later updates from Dart replace the same notification, so the service keeps it.
+`id` is `LiveProgressHandle.id`, which you send to Kotlin through your own channel. Later updates from Dart replace the same notification, so the service keeps it. `current` throws an `IllegalArgumentException` when no Live Update has that id.
 
 ## License
 
