@@ -205,10 +205,10 @@ The person can turn off Live Updates for your app at any time. The notification 
 | `title` | `String` | Required. Android does not promote a notification without a title. |
 | `text` | `String?` | |
 | `chip` | `LiveChip?` | `LiveChip.text(String)` or `LiveChip.countdown(DateTime)`. Without a chip, the status bar shows only the small icon. |
-| `bar` | `LiveBar?` | `LiveBar.determinate(position:, max:)`, `LiveBar.segmented(position:, segments:, points:, tracker:, start:, end:)`, or `LiveBar.indeterminate()`. |
+| `bar` | `LiveBar?` | `LiveBar.determinate(position:, max:)`, `LiveBar.segmented(position:, segments:, points:, tracker:, start:, end:)`, or `LiveBar.indeterminate()`. `LiveBar.segmented` takes up to 10 segments (`LiveBar.maxSegments`) and up to 4 points (`LiveBar.maxPoints`). |
 | `actions` | `List<LiveAction>` | Up to 3. `LiveAction(id, label)` sends `LiveActionPressed`. `LiveAction.end(label)` ends the Live Update. |
 
-`LiveBar.segmented` throws an `ArgumentError` when `position` or a point lies outside the total length of the segments, when there are no segments, or when a segment is not longer than 0. `LiveBar.determinate` throws one unless `0 < max` and `0 <= position <= max`. `LiveProgressContent` throws one for more than 3 actions. `LiveSegment` and `LivePoint` take an optional `Color`.
+`LiveBar.segmented` throws an `ArgumentError` when `position` or a point lies outside the total length of the segments, when there are no segments or more than 10, when a segment is not longer than 0, or when there are more than 4 points. Android would merge the extra segments into one and drop the extra points without an error. `LiveBar.determinate` throws one unless `0 < max` and `0 <= position <= max`. `LiveProgressContent` throws one for more than 3 actions. `LiveSegment` and `LivePoint` take an optional `Color`.
 
 ## Use it with your own foreground service
 
