@@ -58,7 +58,7 @@ final class LiveProgressContent {
 sealed class LiveChip {
   const LiveChip();
 
-  /// Text in the chip. Up to 7 characters show in full.
+  /// Text in the chip. Android cuts text that is too wide for the chip.
   const factory LiveChip.text(String text) = LiveChipText;
 
   /// A timer in the chip that counts down to [until].

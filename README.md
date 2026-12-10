@@ -167,7 +167,7 @@ Without `dismissAfter`, `last` stays as an ordinary notification until the perso
 | --- | --- | --- |
 | `title`, `text` | Title and text | Title and text |
 | `bar` | `ProgressStyle` bar with segments, points, and tracker | Plain progress bar from 0 to the sum of the segment lengths |
-| `LiveChip.text` | Status bar chip. Up to 7 characters show in full. Longer text is cut to fit 96 dp. | Sub text in the notification header |
+| `LiveChip.text` | Status bar chip. On a Pixel 9a emulator with API 37, "21 paradas" (10 characters) showed in full. Longer text is cut to fit 96 dp. | Sub text in the notification header |
 | `LiveChip.countdown` | Status bar chip that counts down to the time | Countdown timer in the notification header |
 | `actions` | Up to 3 buttons | Up to 3 buttons |
 | Tap on the notification | Opens the app | Opens the app |
@@ -194,7 +194,7 @@ The person can turn off Live Updates for your app at any time. The notification 
 | `update(LiveProgressContent content)` | Replaces what the notification shows. Does nothing after the Live Update ends. |
 | `end({LiveProgressContent? last, Duration? dismissAfter})` | Removes the notification, or shows `last` and removes it after `dismissAfter`. |
 | `events` | A broadcast `Stream<LiveProgressEvent>` of `LiveActionPressed`, then one `LiveEnded`. |
-| `id` | The Android notification id. |
+| `id` | The Android notification id. Ids grow from one `start` to the next, for example 1, then 3, so if your app posts its own notifications with fixed ids, give them a tag or keep them in another range. |
 
 `LiveEnded.reason` is a `LiveEndReason`: `action` when the person tapped a `LiveAction.end` button, `dismissed` when they swiped it away, and `app` when the app called `end`.
 
