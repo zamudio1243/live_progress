@@ -136,7 +136,7 @@ ride.events.listen((event) {
 });
 ```
 
-When the person taps **Terminar viaje**, the plugin removes the notification, then sends `LiveEnded(reason: LiveEndReason.action)`. Removal happens in Kotlin, so it works even if the Flutter engine is not running.
+When the person taps **Terminar viaje**, the plugin removes the notification, then sends `LiveEnded(reason: LiveEndReason.action)`. Removal happens in Kotlin, so it works even if the Flutter engine is not running. If your own foreground service holds the notification, see [Use it with your own foreground service](#use-it-with-your-own-foreground-service).
 
 When the person swipes the Live Update away, you get `LiveEnded(reason: LiveEndReason.dismissed)`. Later calls to `ride.update` do nothing, because Android asks apps not to bring back a dismissed Live Update.
 
@@ -167,7 +167,7 @@ Without `dismissAfter`, `last` stays as an ordinary notification until the perso
 | --- | --- | --- |
 | `title`, `text` | Title and text | Title and text |
 | `bar` | `ProgressStyle` bar with segments, points, and tracker | Plain progress bar from 0 to the sum of the segment lengths |
-| `LiveChip.text` | Status bar chip. Up to 7 characters show in full. Longer text is cut to fit 96 dp. | Sub text in the notification header |
+| `LiveChip.text` | Status bar chip. On a Pixel 9a emulator with API 37, "21 paradas" (10 characters) showed in full. Longer text is cut to fit 96 dp. | Sub text in the notification header |
 | `LiveChip.countdown` | Status bar chip that counts down to the time | Countdown timer in the notification header |
 | `actions` | Up to 3 buttons | Up to 3 buttons |
 | Tap on the notification | Opens the app | Opens the app |
@@ -194,7 +194,7 @@ The person can turn off Live Updates for your app at any time. The notification 
 | `update(LiveProgressContent content)` | Replaces what the notification shows. Does nothing after the Live Update ends. |
 | `end({LiveProgressContent? last, Duration? dismissAfter})` | Removes the notification, or shows `last` and removes it after `dismissAfter`. |
 | `events` | A broadcast `Stream<LiveProgressEvent>` of `LiveActionPressed`, then one `LiveEnded`. |
-| `id` | The Android notification id. |
+| `id` | The Android notification id. Ids grow from one `start` to the next, for example 1, then 3, so if your app posts its own notifications with fixed ids, give them a tag or keep them in another range. |
 
 `LiveEnded.reason` is a `LiveEndReason`: `action` when the person tapped a `LiveAction.end` button, `dismissed` when they swiped it away, and `app` when the app called `end`.
 
@@ -205,14 +205,12 @@ The person can turn off Live Updates for your app at any time. The notification 
 | `title` | `String` | Required. Android does not promote a notification without a title. |
 | `text` | `String?` | |
 | `chip` | `LiveChip?` | `LiveChip.text(String)` or `LiveChip.countdown(DateTime)`. Without a chip, the status bar shows only the small icon. |
-| `bar` | `LiveBar?` | `LiveBar.determinate(position:, max:)`, `LiveBar.segmented(position:, segments:, points:, tracker:, start:, end:)`, or `LiveBar.indeterminate()`. |
+| `bar` | `LiveBar?` | `LiveBar.determinate(position:, max:)`, `LiveBar.segmented(position:, segments:, points:, tracker:, start:, end:)`, or `LiveBar.indeterminate()`. `LiveBar.segmented` takes up to 10 segments (`LiveBar.maxSegments`) and up to 4 points (`LiveBar.maxPoints`). |
 | `actions` | `List<LiveAction>` | Up to 3. `LiveAction(id, label)` sends `LiveActionPressed`. `LiveAction.end(label)` ends the Live Update. |
 
-`LiveBar.segmented` throws an `ArgumentError` when `position` or a point lies outside the total length of the segments, when there are no segments, or when a segment is not longer than 0. `LiveBar.determinate` throws one unless `0 < max` and `0 <= position <= max`. `LiveProgressContent` throws one for more than 3 actions. `LiveSegment` and `LivePoint` take an optional `Color`.
+`LiveBar.segmented` throws an `ArgumentError` when `position` or a point lies outside the total length of the segments, when there are no segments or more than 10, when a segment is not longer than 0, or when there are more than 4 points. Android would merge the extra segments into one and drop the extra points without an error. `LiveBar.determinate` throws one unless `0 < max` and `0 <= position <= max`. `LiveProgressContent` throws one for more than 3 actions. `LiveSegment` and `LivePoint` take an optional `Color`.
 
 ## Use it with your own foreground service
-
-> Not yet tried with a real foreground service.
 
 If your app already runs a foreground service, the service needs a notification for `startForeground`. Start the Live Update from Dart first, then pass its notification to the service in Kotlin:
 
@@ -222,6 +220,22 @@ ServiceCompat.startForeground(this, id, notification, type)
 ```
 
 `id` is `LiveProgressHandle.id`, which you send to Kotlin through your own channel. Later updates from Dart replace the same notification, so the service keeps it. `current` throws an `IllegalArgumentException` when no Live Update has that id.
+
+While the service holds the notification, Android ignores `NotificationManager.cancel()` for it. A tap on a `LiveAction.end` button then leaves the Live Update on screen until the service stops. Your Dart code can stop the service when it gets `LiveEnded`, but only while the Flutter engine runs. To stop it without Dart, listen in the service:
+
+```kotlin
+override fun onCreate() {
+    super.onCreate()
+    LiveProgressNotifications.setOnEnded { stopSelf() }
+}
+
+override fun onDestroy() {
+    LiveProgressNotifications.setOnEnded(null)
+    super.onDestroy()
+}
+```
+
+The listener gets the id of each Live Update that the person ends with a `LiveAction.end` button or by swiping it away. If your app runs more than one Live Update, compare that id with the one the service holds. The listener does not run when the app calls `LiveProgressHandle.end`. It runs on the main thread, and only one listener is set at a time.
 
 ## License
 

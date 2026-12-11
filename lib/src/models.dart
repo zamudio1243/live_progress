@@ -58,7 +58,7 @@ final class LiveProgressContent {
 sealed class LiveChip {
   const LiveChip();
 
-  /// Text in the chip. Up to 7 characters show in full.
+  /// Text in the chip. Android cuts text that is too wide for the chip.
   const factory LiveChip.text(String text) = LiveChipText;
 
   /// A timer in the chip that counts down to [until].
@@ -91,8 +91,10 @@ sealed class LiveBar {
   /// A bar made of [segments], filled up to [position], with [points] marked
   /// on it and [tracker] drawn at [position].
   ///
-  /// Throws an [ArgumentError] when [segments] is empty, a segment is not
-  /// longer than 0, or [position] or a point lies outside the total length.
+  /// Throws an [ArgumentError] when [segments] is empty or has more than
+  /// [maxSegments] entries, a segment is not longer than 0, [points] has more
+  /// than [maxPoints] entries, or [position] or a point lies outside the total
+  /// length.
   factory LiveBar.segmented({
     required int position,
     required List<LiveSegment> segments,
@@ -104,6 +106,14 @@ sealed class LiveBar {
 
   /// A bar that moves without showing how far along it is.
   const factory LiveBar.indeterminate() = LiveBarIndeterminate;
+
+  /// The most segments a [LiveBar.segmented] bar takes. Android merges more
+  /// into one.
+  static const maxSegments = 10;
+
+  /// The most points a [LiveBar.segmented] bar takes. Android draws only the
+  /// first ones.
+  static const maxPoints = 4;
 }
 
 final class LiveBarDeterminate extends LiveBar {
@@ -130,6 +140,20 @@ final class LiveBarSegmented extends LiveBar {
        points = List.unmodifiable(points) {
     if (segments.isEmpty) {
       throw ArgumentError.value(segments, 'segments', 'Must not be empty');
+    }
+    if (segments.length > LiveBar.maxSegments) {
+      throw ArgumentError.value(
+        segments.length,
+        'segments',
+        'A Live Update shows at most ${LiveBar.maxSegments} segments',
+      );
+    }
+    if (points.length > LiveBar.maxPoints) {
+      throw ArgumentError.value(
+        points.length,
+        'points',
+        'A Live Update shows at most ${LiveBar.maxPoints} points',
+      );
     }
     for (final segment in segments) {
       if (segment.length <= 0) {

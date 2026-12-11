@@ -40,6 +40,40 @@ void main() {
       );
     });
 
+    test('accepts 10 segments', () {
+      expect(
+        () => LiveBar.segmented(
+          position: 0,
+          segments: List.filled(10, const LiveSegment(1)),
+        ),
+        returnsNormally,
+      );
+    });
+
+    test('rejects an eleventh segment', () {
+      expect(
+        () => LiveBar.segmented(
+          position: 0,
+          segments: List.filled(11, const LiveSegment(1)),
+        ),
+        throwsArgumentError,
+      );
+    });
+
+    test('accepts 4 points', () {
+      expect(
+        () => segmented(points: [for (var i = 1; i <= 4; i++) LivePoint(i)]),
+        returnsNormally,
+      );
+    });
+
+    test('rejects a fifth point', () {
+      expect(
+        () => segmented(points: [for (var i = 1; i <= 5; i++) LivePoint(i)]),
+        throwsArgumentError,
+      );
+    });
+
     test('rejects a segment of length 0', () {
       expect(
         () => LiveBar.segmented(position: 0, segments: const [LiveSegment(0)]),
